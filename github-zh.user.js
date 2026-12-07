@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub 中文化
 // @namespace    https://github.com/dsh-local/github-zh
-// @version      1.8.2
+// @version      1.8.3
 // @description  将 GitHub 网页界面汉化为简体中文：内置离线词库，覆盖仓库、议题、拉取请求、通知、设置等常用界面，支持动态加载、Shadow DOM 与单页导航，右下角「中/EN」按钮可即时切换、无需刷新。
 // @author       Clevsr
 // @homepageURL  https://github.com/Clevsr/github-zh
@@ -31,6 +31,59 @@
    * ================================================================== */
 
   const DICT = {
+    // ===== 1.8.3 补词条（文件编辑器 / 依赖关系 / 议题列表 / 项目） =====
+    'Attach files by dragging & dropping, selecting or pasting them.': '通过拖放、选择或粘贴来附加文件。',
+    'Cancel changes': '取消更改',
+    'Commit changes...': '提交更改…',
+    'Commit changes…': '提交更改…',
+    'Edit mode': '编辑模式',
+    'File name': '文件名',
+    'Indent mode': '缩进模式',
+    'Indent size': '缩进大小',
+    'Line wrap mode': '换行模式',
+    'More actions': '更多操作',
+    'Name your file...': '为文件命名…',
+    'Name your file…': '为文件命名…',
+    'Styling with Markdown is supported': '支持使用 Markdown 设置样式',
+    'file content': '文件内容',
+    'Open symbols panel': '打开符号面板',
+
+    'Upgrade to GitHub Pro or make this repository public to enable this feature.': '升级到 GitHub Pro 或将此仓库设为公开以启用此功能。',
+    'Dependencies': '依赖项',
+    'dependencies and sub-dependencies': '依赖项和子依赖项',
+    'Dependency graph is disabled': '依赖关系图已禁用',
+    'Dependency Insights menu': '依赖洞察菜单',
+    'Enable the dependency graph': '启用依赖关系图',
+    'Enable Dependabot': '启用 Dependabot',
+    'Dependabot isn\'t enabled': 'Dependabot 未启用',
+    'Dependabot': 'Dependabot',
+    'Insights:': '洞察：',
+    'Learn more about how we use your data.': '了解我们如何使用你的数据。',
+    'Learn more about searching and filtering issues and pull requests': '了解如何搜索和筛选议题与拉取请求',
+    'Track this repository’s': '追踪此仓库的',
+    "Track this repository's": '追踪此仓库的',
+
+    'Active': '活跃',
+    'Change the issues type filter': '更改议题类型筛选',
+    'Filter by labels': '按标签筛选',
+    'Filter issues by state': '按状态筛选议题',
+    'Issue filters': '议题筛选器',
+    'Issue list controls': '议题列表控件',
+    'Issues display density': '议题显示密度',
+    'Issues sidebar navigation': '议题侧边栏导航',
+    'More Issue list controls': '更多议题列表控件',
+    'No results matched your search': '没有与搜索匹配的结果',
+    'Recent activity': '最近活动',
+
+    'No projects found': '未找到项目',
+    'Filter projects by state': '按状态筛选项目',
+    'Link a project': '关联项目',
+    'More project actions': '更多项目操作',
+    'Open Issues sidebar navigation': '打开议题侧边栏导航',
+    'Repository projects': '仓库项目',
+    'Search by name…': '按名称搜索…',
+    'Search by name...': '按名称搜索…',
+    'There are no projects linked to this repository yet.': '此仓库尚未关联任何项目。',
     // ---- 全局导航 ----
     'Dashboard': '仪表盘',
     'Pull requests': '拉取请求',
@@ -1723,6 +1776,8 @@
   };
 
   const PATTERNS = [
+    // 文件大小：“161 Bytes”（标题提示）
+    { re: /^([\d.,]+)\s*Bytes?$/i, fn: (m) => m[1] + ' 字节' },
     // 数量类
     { re: /^(\d[\d,]*)\s+commits?$/i, fn: (m) => m[1] + ' 次提交' },
     { re: /^(\d[\d,]*)\s+contributors?$/i, fn: (m) => m[1] + ' 位贡献者' },
@@ -1980,24 +2035,59 @@
 
   const translateCache = new Map();
 
+  // 句号前多出来的空格：GitHub 常把 “.” 拆成独立节点，拼起来会变成 “requests .”
+  function squeezeBeforePunct(text) {
+    return text.replace(/\s+([,.;:!?])/g, '$1');
+  }
+
+  const TRAILING_PUNCT_CJK = { '.': '。', '?': '？', '!': '！' };
+
+  // 原文带句末标点时，译文也补上对应的中文标点
+  function withTrailingPunct(translated, mark) {
+    const cjk = TRAILING_PUNCT_CJK[mark];
+    if (!cjk) return translated;
+    if (/[。！？…]$/.test(translated)) return translated;
+    if (/[.!?]$/.test(translated)) return translated.slice(0, -1) + cjk;
+    return translated + cjk;
+  }
+
+  // 词条查询：精确 → 多词忽略大小写
+  function dictLookup(text) {
+    if (hasOwn(DICT, text)) return DICT[text];
+    if (text.indexOf(' ') !== -1) {
+      const lower = text.toLowerCase();
+      if (DICT_LOWER[lower] !== undefined) return DICT_LOWER[lower];
+    }
+    return null;
+  }
+
   function computeTranslation(core) {
     if (!core) return null;
 
-    if (hasOwn(DICT, core)) return DICT[core];
+    let hit = dictLookup(core);
+    if (hit !== null) return hit;
 
     // 允许“多个空格/换行”这类排版差异：折叠空白后再查一次
     const collapsed = core.replace(/\s+/g, ' ').trim();
-    if (collapsed !== core && hasOwn(DICT, collapsed)) return DICT[collapsed];
+    if (collapsed !== core) {
+      hit = dictLookup(collapsed);
+      if (hit !== null) return hit;
+    }
 
-    // 多词条目忽略大小写匹配（只对含空格的短语生效，避免误伤 Code / code）
-    if (collapsed.indexOf(' ') !== -1) {
-      const lower = collapsed.toLowerCase();
-      if (DICT_LOWER[lower] !== undefined) return DICT_LOWER[lower];
+    // 标点排版差异：“... pull requests .” 与 “... pull requests.” 视为同一条
+    const squeezed = squeezeBeforePunct(collapsed);
+    if (squeezed !== collapsed) {
+      hit = dictLookup(squeezed);
+      if (hit !== null) return hit;
+    }
+    if (/[.?!]$/.test(squeezed) && !/\.\.\.$/.test(squeezed)) {
+      hit = dictLookup(squeezed.slice(0, -1));
+      if (hit !== null) return withTrailingPunct(hit, squeezed.slice(-1));
     }
 
     for (let i = 0; i < PATTERNS.length; i++) {
       const pattern = PATTERNS[i];
-      const match = pattern.re.exec(core);
+      const match = pattern.re.exec(core) || (squeezed !== core ? pattern.re.exec(squeezed) : null);
       if (!match) continue;
       let translated = null;
       try {
@@ -2106,7 +2196,7 @@
   }
 
   // 组合键：alt shift r / ctrl+shift+p / g then d / 单个字母
-  const SHORTCUT_RE = /^(?:(?:alt|shift|ctrl|cmd|meta|option|command|fn)\s+)+[a-z0-9+#\/]$|^g then [a-z]$|^[a-z]$/i;
+  const SHORTCUT_RE = /^(?:(?:alt|shift|ctrl|cmd|meta|option|command|control|super|win|fn)\s+)+[a-z0-9+#\/]+$|^g then [a-z]$|^[a-z]$/i;
 
   function shouldSkipFragment(raw) {
     let text = String(raw).trim();
@@ -3030,7 +3120,11 @@
   const SENTENCE_MAX_LENGTH = 160;
 
   // 键盘快捷键记号：g then d / alt shift r / enter / 单个字母
-  const KEYBOARD_RE = /^(g then [a-z]|(?:alt|shift|ctrl|cmd|meta|option|command)\s+[a-z]|(?:alt|shift|ctrl|cmd|meta|option|command)(?:\s+(?:alt|shift|ctrl|cmd|meta|option|command))*\s+[a-z0-9]|[a-z]|[a-z]\+[a-z])$/i;
+  const KEYBOARD_MODIFIERS = 'alt|shift|ctrl|cmd|meta|option|command|control|super|win';
+  const KEYBOARD_RE = new RegExp(
+    '^(?:g then [a-z]|(?:' + KEYBOARD_MODIFIERS + ')(?:(?:\\s*\\+\\s*|\\s+)(?:' + KEYBOARD_MODIFIERS + '))*(?:\\s*\\+\\s*|\\s+)[a-z0-9]+|[a-z]|[a-z]\\+[a-z])$',
+    'i'
+  );
 
   // 括号包裹的用户名：(jychen089)
   const PAREN_NAME_RE = /^\([A-Za-z0-9-]{2,30}\)$/;
@@ -3054,7 +3148,29 @@
   const TIMING_RE = /^\(?\s*\d+(?:\.\d+)?\s*(ms|s)\s*\)?$/i;
 
   // 文件大小：10 KB / 2GB
-  const FILE_SIZE_RE = /^\d+(?:\.\d+)?\s*(B|KB|MB|GB|TB)$/i;
+  const FILE_SIZE_RE = /^\d+(?:\.\d+)?\s*(?:B|Bytes?|KB|KiB|MB|MiB|GB|GiB|TB|TiB)$/i;
+
+  // 搜索语法：is:issue state:open / label:bug sort:updated-desc
+  const SEARCH_QUALIFIERS = {
+    is: 1, state: 1, type: 1, label: 1, labels: 1, author: 1, assignee: 1,
+    mentions: 1, team: 1, repo: 1, org: 1, user: 1, language: 1, milestone: 1,
+    project: 1, sort: 1, no: 1, in: 1, archived: 1, draft: 1, review: 1,
+    comments: 1, interactions: 1, linked: 1, updated: 1, created: 1, closed: 1,
+    merged: 1, base: 1, head: 1, involves: 1, subject: 1, status: 1, reason: 1
+  };
+
+  // 整串都是 key:value 时是查询语句，不是界面文案
+  function isSearchQuery(text) {
+    const tokens = String(text).split(/\s+/).filter(Boolean);
+    if (!tokens.length) return false;
+    let qualifiers = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      const match = /^([a-z][a-z-]*):\S*$/i.exec(tokens[i]);
+      if (!match) return false;
+      if (SEARCH_QUALIFIERS[match[1].toLowerCase()]) qualifiers++;
+    }
+    return qualifiers > 0;
+  }
 
   // 全小写单 token：大概率是用户名 / 仓库名 / 过滤器值（如 terryhu）
   const USERNAME_LIKE_RE = /^[a-z][a-z0-9-]{2,29}$/;
@@ -3085,6 +3201,7 @@
     if (ABBREV_NUM_RE.test(text)) return true;
     if (TIMING_RE.test(text)) return true;
     if (FILE_SIZE_RE.test(text)) return true;
+    if (isSearchQuery(text)) return true;
     if (PAREN_NAME_RE.test(text)) return true;
     if (knownIdentities.has(text.toLowerCase())) return true;
     if (FILE_LABEL_RE.test(text)) return true;
