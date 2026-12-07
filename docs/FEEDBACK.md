@@ -10,14 +10,14 @@
 | 电脑 | 右键「中」按钮，或按住鼠标 0.65 秒 |
 | 控制台 | `__GH_ZH__.showMissingPanel()` |
 
-面板标题会显示版本号，例如 `待补翻译 12 条 · v1.8.2`。
+面板标题会显示版本号，例如 `待补翻译 12 条 · v1.8.3`。
 
 ## 二、复制清单
 
 点面板上的「**复制**」，内容大致如下：
 
 ```
-待补翻译 12 条（v1.8.2，次数	来源	建议	原文）：
+待补翻译 12 条（v1.8.3，次数	来源	建议	原文）：
 3	文本	词条	External links
 2	属性:aria-label	词条	Open column options
 1	整句	碎片	You can mention other users and organizations to link to them.
@@ -95,7 +95,7 @@ __GH_ZH__.setStrictSentences(false)
 ## 七、反馈模板
 
 ```
-版本：v1.8.2
+版本：v1.8.3
 页面：仓库代码页 / 搜索结果页 / 通知收件箱
 浏览器：Edge 131 / Via
 清单：

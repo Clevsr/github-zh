@@ -2,12 +2,23 @@
 
 版本号遵循 `MAJOR.MINOR.PATCH`，每次发布必须递增 `@version`，否则 Tampermonkey 不会更新。
 
+## 1.8.3
+
+- 补齐文件编辑器：`Commit changes...`、`Cancel changes`、`Edit mode`、`File name`、`Indent mode`、`Indent size`、`Line wrap mode`、`Name your file...`、`Styling with Markdown is supported`
+- 补齐依赖关系 / Dependabot 页：`Dependencies`、`dependencies and sub-dependencies`、`Dependency graph is disabled`、`Enable the dependency graph`、`Dependency Insights menu`、`Enable Dependabot`、`Dependabot isn't enabled`
+- 补齐议题列表与项目页：`More actions`、`Issue filters`、`Filter by labels`、`Filter issues by state`、`Issues display density`、`Issues sidebar navigation`、`No results matched your search`、`Recent activity`、`Link a project`、`Repository projects`、`There are no projects linked to this repository yet.` 等
+- 新增规则：`161 Bytes` → `161 字节`
+- 检测器：快捷键支持 `control` / `super` / `win` 写法，`( control k )` 不再上报
+- 检测器：`is:issue state:open` 这类搜索语句不再上报
+- 检测器：句末标点被拆成独立节点时（`... pull requests .`）按整句匹配，不再重复上报
+- `Dependabot` 作为产品名保留英文（与 `Copilot` 一致）
+- 词库 1422 → 1471 条，规则 117 → 118 条
+
 ## 1.8.2
 
 - 修时间戳闪烁：「刚刚 / 16 分钟前」不再在中文与英文之间来回跳
 - 时间组件改写文本时当场翻译，不再等 60ms 批次，英文来不及上屏
 - 修正「自己改的」标记误判，页面紧跟着又改内容时会重新翻译
-（AI虽然说不会了，但其实还是会的）
 
 ## 1.8.1
 

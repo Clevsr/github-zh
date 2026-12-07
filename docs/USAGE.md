@@ -45,14 +45,14 @@
 `F12` → Console：
 
 ```js
-__GH_ZH__.version                        // '1.8.2'
+__GH_ZH__.version                        // '1.8.3'
 __GH_ZH__.setEnabled(false)              // 立即还原英文
 __GH_ZH__.setEnabled(true)               // 立即汉化
 __GH_ZH__.translateAll()                 // 重新扫描整页
 __GH_ZH__.restoreAll()                   // 还原所有已翻译内容
 __GH_ZH__.setStrictSentences(false)      // 关闭整句一致性（允许半翻）
 __GH_ZH__.translateText('Pull requests') // '拉取请求'
-Object.keys(__GH_ZH__.dict).length       // 1422
+Object.keys(__GH_ZH__.dict).length       // 1471
 
 // 漏翻检测
 __GH_ZH__.findMissing()
@@ -111,7 +111,7 @@ node --check github-zh.user.js
 
 本版在无浏览器沙箱中完成的检查：
 
-- 语法解析通过；词库 1422 条无重复键；动态规则 117 条
+- 语法解析通过；词库 1471 条无重复键；动态规则 118 条
 - 抽样覆盖词条、emoji 前缀、日期、反应、排序、分页、图表描述
 - 模拟 DOM 验证：文本 / 属性翻译、Shadow DOM、跳过区、整句一致性、即时还原
 - 检测器：噪声过滤、整句分组去重
